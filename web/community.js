@@ -76,11 +76,13 @@
  }
  // Static (non-community) posts carry no view count, so fetch them for the visible cards.
  async function loadViewCounts(posts,request,version){
-  if(!posts.length)return;
-  let result;try{result=await window.REST_API.request('/views?'+posts.map(p=>'id='+encodeURIComponent(p.id)).join('&'));}catch{return;/* Keep cards readable if the view service is unavailable. */}
-  Object.assign(viewCounts,result.views);
-  if(request!==cardRequest||version!==routeVersion)return;
-  $$('#post-grid .post-card').forEach(a=>{const p=posts.find(p=>'#/post/'+encodeURIComponent(p.id)===a.getAttribute('href'));if(p)a.querySelector('.card-views').innerHTML=viewLabel(p);});
+  for(let start=0;start<posts.length;start+=50){
+   const batch=posts.slice(start,start+50);
+   let result;try{result=await window.REST_API.request('/views?'+batch.map(p=>'id='+encodeURIComponent(p.id)).join('&'));}catch{return;/* Keep cards readable if the view service is unavailable. */}
+   if(request!==cardRequest||version!==routeVersion)return;
+   Object.assign(viewCounts,result.views);
+   $$('#post-grid .post-card').forEach(a=>{const p=batch.find(p=>'#/post/'+encodeURIComponent(p.id)===a.getAttribute('href'));if(p)a.querySelector('.card-views').innerHTML=viewLabel(p);});
+  }
  }
  function renderArticle(post){
   cancelTranslation();activePost=post;translated=null;articleMode='original';panel.classList.remove('bilingual');
