@@ -39,9 +39,9 @@
  function plain(html){const temp=document.createElement('div');temp.innerHTML=sanitize(html);return temp.textContent||'';}
  function date(value){return new Intl.DateTimeFormat(window.REST_I18N.locale,{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value));}
  const viewIcon='<svg viewBox="0 0 24 16" aria-hidden="true"><path d="M1 8Q12-5 23 8 12 21 1 8Zm14 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg>';
- const views=post=>Math.max(0,Number(post.views)||0);
+ const views=post=>Math.max(0,Number(post.views??viewCounts[post.id])||0);
  function viewLabel(post){return `<span class="view-count" title="浏览量" aria-label="浏览量：${views(post)}">${viewIcon}<span>${views(post)}</span></span>`;}
- async function recordView(post){try{const result=await window.REST_API.request('/views',{method:'POST',body:{postId:post.id}});post.views=result.views;}catch{/* A view-service failure must not prevent reading. */}}
+ async function recordView(post){try{const result=await window.REST_API.request('/views',{method:'POST',body:{postId:post.id}});post.views=result.views;viewCounts[post.id]=result.views;}catch{/* A view-service failure must not prevent reading. */}}
  const arrow='<svg viewBox="0 0 26 20" aria-hidden="true"><path d="M23 10 Q13 9 3 10 M10 3L3 10l7 7"/></svg>';
  const searchIcon='<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M18 17q-6 5-11 0t0-11q6-5 11 0t0 11Zm0 1 7 7"/></svg>';
  const shellIcon='<svg viewBox="0 0 50 38" aria-hidden="true"><path d="M8 27q-8-11 0-17t12-5q7-9 13 0 14 1 11 14-1 7-17 15L8 27Zm1-15 18 22M19 5l8 29M32 5l-5 29M43 14 27 34M9 27q17-8 28-1"/></svg>';
@@ -72,6 +72,17 @@
   $('#clear-search')?.addEventListener('click',()=>{queries[section]='';$('#post-search').value='';renderCards(section);$('#post-search').focus();});
   $('#board-end').innerHTML=(remoteTotal??list.length)>visibleLimit?'<div class="board-footer"><button id="more-posts" class="paper-button">再翻一些便签</button></div>':`<div class="board-footer">${shellIcon}<span>${needle?'搜索结果就到这里':'慢慢看，看到这里就好。'}</span></div>`;
   $('#more-posts')?.addEventListener('click',()=>{visibleLimit+=24;renderCards(section);});
+  if(section!=='community')loadViewCounts(list.slice(0,visibleLimit),request,version);
+ }
+ // Static (non-community) posts carry no view count, so fetch them for the visible cards.
+ async function loadViewCounts(posts,request,version){
+  for(let start=0;start<posts.length;start+=50){
+   const batch=posts.slice(start,start+50);
+   let result;try{result=await window.REST_API.request('/views?'+batch.map(p=>'id='+encodeURIComponent(p.id)).join('&'));}catch{return;/* Keep cards readable if the view service is unavailable. */}
+   if(request!==cardRequest||version!==routeVersion)return;
+   Object.assign(viewCounts,result.views);
+   $$('#post-grid .post-card').forEach(a=>{const p=batch.find(p=>'#/post/'+encodeURIComponent(p.id)===a.getAttribute('href'));if(p)a.querySelector('.card-views').innerHTML=viewLabel(p);});
+  }
  }
  function renderArticle(post){
   cancelTranslation();activePost=post;translated=null;articleMode='original';panel.classList.remove('bilingual');
