@@ -26,7 +26,8 @@ function cleanBody(html){
   exclusiveFilter:f=>f.tag==='img'&&!f.attribs.src,
  });
 }
-function parseBody(body){const {document}=parseHTML('<html><body>'+body+'</body></html>');return document;}
+// Match browser HTML parsing: entities must not split a single text node into fragments.
+function parseBody(body){const {document}=parseHTML('<html><body>'+body+'</body></html>');document.body.normalize();return document;}
 function textNodes(doc){const found=[];function walk(n,skip=false){const no=skip||['PRE','CODE'].includes(n.nodeName);if(n.nodeType===3&&n.textContent.trim()&&!no)found.push(n);for(const child of n.childNodes||[])walk(child,no);}walk(doc.body);return found;}
 // Auth UUIDs are random. Mapping one UUID to one of eight presets is uniform and stable.
 function defaultAvatar(user){const n=Number.parseInt(String(user).replace(/-/g,'').slice(-8),16);return Number.isFinite(n)?n%8:0;}
